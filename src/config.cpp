@@ -92,7 +92,7 @@ void Print_Settings()
 	SEM_PRINT(" distance	%0.0f	- at what distance player can have transparency and semiclip", g_Config.GetDistance());
 	SEM_PRINT(" effects	%d	- effect of transparency of the player. Depends from distance between players", g_Config.GetEffects());
 	SEM_PRINT(" transparency	%d	- transparency of the player", g_Config.GetTransparency());
-	SEM_PRINT(" penetfire	%d	- Allow fire penetration through transparent the of teammates", g_Config.GetPenetFire());
+	SEM_PRINT(" penetfire	%d	- shots and the knife pass through every transparent teammate (1) or only through the one the player stands in (0)", g_Config.GetPenetFire());
 
 	Print_NotAsked();
 }
@@ -192,7 +192,7 @@ int Load_Config()
 	g_Config.SetCrouch(0);
 	g_Config.SetDistance(160.0f);
 	g_Config.SetTransparency(100);
-	g_Config.SetPenetFire(0);
+	g_Config.SetPenetFire(1);
 
 	return TRUE;
 }

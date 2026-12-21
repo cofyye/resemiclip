@@ -17,7 +17,7 @@ public:
 		cfg_crouch = 0;
 		cfg_effects = 1;
 		cfg_transparency = 100;
-		cfg_penetfire = 0;
+		cfg_penetfire = 1;
 		cfg_enable = 1;
 	}
 
