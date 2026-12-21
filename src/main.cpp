@@ -72,6 +72,60 @@ inline void ClearAllClients()
 	}
 }
 
+static bool g_bAsked = true;
+
+static int NoteAsked(edict_t *pentTouched, edict_t *pentOther)
+{
+	g_bAsked = true;
+	RETURN_META_VALUE(MRES_IGNORED, 0);
+}
+
+// Everything but walking goes by ShouldCollide. The engine never calls it when liblist.gam names the library of the game
+// before Metamod, and nothing tells why shots, grenades, flashes, doors and lifts stop at a transparent teammate then.
+// So this draws a line through a box at a spawn place and looks whether the engine asks
+static void CheckShouldCollide()
+{
+	static const char *szSpawns[] = { "info_player_start", "info_player_deathmatch" };
+
+	edict_t *pBox = CREATE_ENTITY();
+
+	pBox->v.solid = SOLID_BBOX;
+	SET_SIZE(pBox, Vector(-8, -8, -8), Vector(8, 8, 8));
+
+	g_bAsked = false;
+	g_pNewFunctionTable->pfnShouldCollide = NoteAsked;
+
+	// a line that starts in a wall may end before the engine asks, so the first spawn place in the open decides
+	TraceResult tr;
+	tr.fStartSolid = TRUE;
+
+	for (auto szSpawn : szSpawns)
+	{
+		edict_t *pSpot = nullptr;
+
+		while (tr.fStartSolid && !FNullEnt(pSpot = FIND_ENTITY_BY_CLASSNAME(pSpot, szSpawn)))
+		{
+			SET_ORIGIN(pBox, pSpot->v.origin);
+			TRACE_LINE(pSpot->v.origin - Vector(16, 0, 0), pSpot->v.origin + Vector(16, 0, 0), dont_ignore_monsters, nullptr, &tr);
+		}
+	}
+
+	REMOVE_ENTITY(pBox);
+
+	if (tr.fStartSolid) {
+		g_bAsked = true;
+	}
+
+	Print_NotAsked();
+}
+
+void Print_NotAsked()
+{
+	if (!g_bAsked) {
+		SEM_PRINT("[%s]: ERROR: transparent teammates stop shots, grenades, flashes, doors and lifts, because the engine does not ask this module. liblist.gam must have exactly one line gamedll_linux, the one of Metamod.", Plugin_info.logtag);
+	}
+}
+
 void ServerActivate_Post(edict_t *pEdictList, int edictCount, int clientMax)
 {
 	bActivated = true;
@@ -104,6 +158,7 @@ void ServerActivate_Post(edict_t *pEdictList, int edictCount, int clientMax)
 		REMOVE_ENTITY(pEntity);
 	}
 
+	CheckShouldCollide();
 	Load_Config_Maps();
 
 	SET_META_RESULT(MRES_IGNORED);

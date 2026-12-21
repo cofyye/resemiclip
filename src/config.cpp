@@ -93,6 +93,8 @@ void Print_Settings()
 	SEM_PRINT(" effects	%d	- effect of transparency of the player. Depends from distance between players", g_Config.GetEffects());
 	SEM_PRINT(" transparency	%d	- transparency of the player", g_Config.GetTransparency());
 	SEM_PRINT(" penetfire	%d	- Allow fire penetration through transparent the of teammates", g_Config.GetPenetFire());
+
+	Print_NotAsked();
 }
 
 static int Parse_Config(const char *path)

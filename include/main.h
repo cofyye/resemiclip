@@ -30,6 +30,7 @@ extern void ClientDisconnect(edict_t *pEnt);
 extern void PM_Move(playermove_t *pmove,int);
 extern void ServerActivate_Post(edict_t *pEdictList,int edictCount,int clientMax);
 extern void ServerDeactivate_Post();
+extern void Print_NotAsked();
 extern void SEM_PRINT(const char *fmt, ...);
 extern void UTIL_LogPrintf(const char *fmt, ...);
 extern DLL_FUNCTIONS *g_pFunctionTable;
