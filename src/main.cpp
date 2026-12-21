@@ -38,32 +38,16 @@ int OnMetaAttach()
 
 	REG_SVR_COMMAND("semiclip_option", SVR_SemiclipOption);
 
-	g_RehldsHookchains->SV_CreatePacketEntities()->registerHook(&SV_CreatePacketEntities, HC_PRIORITY_HIGH);
-
-	g_ReGameHookchains->CBasePlayer_Spawn()->registerHook(&CBasePlayer_Spawn, HC_PRIORITY_DEFAULT + 1);
-	g_ReGameHookchains->RadiusFlash_TraceLine()->registerHook(&RadiusFlash_TraceLine, HC_PRIORITY_HIGH);
-
-	if (g_Config.GetTime()) {
-		g_ReGameHookchains->CSGameRules_OnRoundFreezeEnd()->registerHook(&CSGameRules_OnRoundFreezeEnd, HC_PRIORITY_DEFAULT + 1);
-	}
-
 	return TRUE;
 }
 
 void OnMetaDetach()
 {
-	g_pFunctionTable->pfnPM_Move = nullptr;
-	g_pNewFunctionTable->pfnShouldCollide = nullptr;
-
-	g_RehldsHookchains->SV_CreatePacketEntities()->unregisterHook(&SV_CreatePacketEntities);
+	StopSemiclip();
 
 	g_ReGameHookchains->InstallGameRules()->unregisterHook(&InstallGameRules);
-	g_ReGameHookchains->CBasePlayer_Spawn()->unregisterHook(&CBasePlayer_Spawn);
 	g_ReGameHookchains->RadiusFlash_TraceLine()->unregisterHook(&RadiusFlash_TraceLine);
-
-	if (g_Config.GetTime()) {
-		g_ReGameHookchains->CSGameRules_OnRoundFreezeEnd()->unregisterHook(&CSGameRules_OnRoundFreezeEnd);
-	}
+	g_ReGameHookchains->CSGameRules_OnRoundFreezeEnd()->unregisterHook(&CSGameRules_OnRoundFreezeEnd);
 
 	bActivated = false;
 	bInitialized = false;
@@ -465,14 +449,8 @@ void PM_Move(playermove_t *pm, int server)
 			pPlayer->SetDont(true);
 		}
 
-		if (!needSolid)
-		{
-			g_RehldsHookchains->SV_CreatePacketEntities()->unregisterHook(&SV_CreatePacketEntities);
-
-			g_ReGameHookchains->CBasePlayer_Spawn()->unregisterHook(&CBasePlayer_Spawn);
-
-			g_pFunctionTable->pfnPM_Move = nullptr;
-			g_pNewFunctionTable->pfnShouldCollide = nullptr;
+		if (!needSolid) {
+			StopSemiclip();
 		}
 	}
 
@@ -496,17 +474,7 @@ void CSGameRules_OnRoundFreezeEnd(IReGameHook_CSGameRules_OnRoundFreezeEnd *chai
 	chain->callNext();
 
 	ClearAllClients();
-
-	g_Config.SetCount(gpGlobals->time + g_Config.GetTime());
-
-	g_RehldsHookchains->SV_CreatePacketEntities()->unregisterHook(&SV_CreatePacketEntities);
-	g_RehldsHookchains->SV_CreatePacketEntities()->registerHook(&SV_CreatePacketEntities, HC_PRIORITY_HIGH);
-
-	g_ReGameHookchains->CBasePlayer_Spawn()->unregisterHook(&CBasePlayer_Spawn);
-	g_ReGameHookchains->CBasePlayer_Spawn()->registerHook(&CBasePlayer_Spawn, HC_PRIORITY_DEFAULT + 1);
-
-	g_pFunctionTable->pfnPM_Move = PM_Move;
-	g_pNewFunctionTable->pfnShouldCollide = ShouldCollide;
+	StartSemiclip();
 }
 
 void SVR_SemiclipOption()
@@ -524,42 +492,70 @@ void SVR_SemiclipOption()
 		return;
 	}
 
-	if (!g_Config.Parse_Settings(argv, value)) {
+	if (!g_Config.Parse_Settings(argv, value))
+	{
 		Print_Settings();
+		return;
 	}
-	else if (!g_Config.GetEnable())
-	{
-		g_RehldsHookchains->SV_CreatePacketEntities()->unregisterHook(&SV_CreatePacketEntities);
 
-		g_ReGameHookchains->CBasePlayer_Spawn()->unregisterHook(&CBasePlayer_Spawn);
-		g_ReGameHookchains->CSGameRules_OnRoundFreezeEnd()->unregisterHook(&CSGameRules_OnRoundFreezeEnd);
-
-		g_pFunctionTable->pfnPM_Move = nullptr;
-		g_pNewFunctionTable->pfnShouldCollide = nullptr;
+	// every other option is read where it is used
+	if (strcasecmp(argv, "semiclip") && strcasecmp(argv, "time")) {
+		return;
 	}
-	else
-	{
-		if (!strcasecmp(argv, "semiclip"))
-		{
-			ClearAllClients();
 
-			g_RehldsHookchains->SV_CreatePacketEntities()->unregisterHook(&SV_CreatePacketEntities);
-			g_RehldsHookchains->SV_CreatePacketEntities()->registerHook(&SV_CreatePacketEntities, HC_PRIORITY_HIGH);
+	ClearAllClients();
+	UpdateHooks();
 
-			g_ReGameHookchains->CBasePlayer_Spawn()->unregisterHook(&CBasePlayer_Spawn);
-			g_ReGameHookchains->CBasePlayer_Spawn()->registerHook(&CBasePlayer_Spawn, HC_PRIORITY_DEFAULT + 1);
-			g_ReGameHookchains->CSGameRules_OnRoundFreezeEnd()->unregisterHook(&CSGameRules_OnRoundFreezeEnd);
-
-			g_pFunctionTable->pfnPM_Move = PM_Move;
-			g_pNewFunctionTable->pfnShouldCollide = ShouldCollide;
-		}
-		else if (!strcasecmp(argv, "time"))
-		{
-			if (g_Config.GetTime()) {
-				g_ReGameHookchains->CSGameRules_OnRoundFreezeEnd()->registerHook(&CSGameRules_OnRoundFreezeEnd, HC_PRIORITY_DEFAULT + 1);
-			}
-		}
+	// with a time the players pass through each other from the end of the freeze time on; typed during a round, it runs from now
+	if (g_Config.GetEnable() && g_Config.GetTime()) {
+		StartSemiclip();
 	}
+}
+
+// sets the hooks that the settings need, at every map start and after semiclip_option
+void UpdateHooks()
+{
+	StopSemiclip();
+
+	g_ReGameHookchains->CSGameRules_OnRoundFreezeEnd()->unregisterHook(&CSGameRules_OnRoundFreezeEnd);
+	g_ReGameHookchains->RadiusFlash_TraceLine()->unregisterHook(&RadiusFlash_TraceLine);
+
+	if (!g_Config.GetEnable()) {
+		return;
+	}
+
+	g_ReGameHookchains->RadiusFlash_TraceLine()->registerHook(&RadiusFlash_TraceLine, HC_PRIORITY_HIGH);
+
+	if (g_Config.GetTime()) {
+		g_ReGameHookchains->CSGameRules_OnRoundFreezeEnd()->registerHook(&CSGameRules_OnRoundFreezeEnd, HC_PRIORITY_DEFAULT + 1);
+	}
+	else {
+		StartSemiclip();
+	}
+}
+
+// from now on the players pass through each other
+void StartSemiclip()
+{
+	// ReGameDLL ends the server when a hook is registered twice
+	StopSemiclip();
+
+	g_RehldsHookchains->SV_CreatePacketEntities()->registerHook(&SV_CreatePacketEntities, HC_PRIORITY_HIGH);
+	g_ReGameHookchains->CBasePlayer_Spawn()->registerHook(&CBasePlayer_Spawn, HC_PRIORITY_DEFAULT + 1);
+
+	g_pFunctionTable->pfnPM_Move = PM_Move;
+	g_pNewFunctionTable->pfnShouldCollide = ShouldCollide;
+
+	g_Config.SetCount(gpGlobals->time + g_Config.GetTime());
+}
+
+void StopSemiclip()
+{
+	g_RehldsHookchains->SV_CreatePacketEntities()->unregisterHook(&SV_CreatePacketEntities);
+	g_ReGameHookchains->CBasePlayer_Spawn()->unregisterHook(&CBasePlayer_Spawn);
+
+	g_pFunctionTable->pfnPM_Move = nullptr;
+	g_pNewFunctionTable->pfnShouldCollide = nullptr;
 }
 
 inline bool IsPlayerNum(int index)

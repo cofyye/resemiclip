@@ -157,32 +157,7 @@ int Load_Config_Maps()
 
 	Parse_Config(path);
 
-	g_RehldsHookchains->SV_CreatePacketEntities()->unregisterHook(&SV_CreatePacketEntities);
-
-	g_ReGameHookchains->CSGameRules_OnRoundFreezeEnd()->unregisterHook(&CSGameRules_OnRoundFreezeEnd);
-	g_ReGameHookchains->CBasePlayer_Spawn()->unregisterHook(&CBasePlayer_Spawn);
-	g_ReGameHookchains->RadiusFlash_TraceLine()->unregisterHook(&RadiusFlash_TraceLine);
-
-	g_pFunctionTable->pfnPM_Move = nullptr;
-	g_pNewFunctionTable->pfnShouldCollide = nullptr;
-
-	if (g_Config.GetEnable())
-	{
-		if (g_Config.GetTime()) {
-			g_ReGameHookchains->CSGameRules_OnRoundFreezeEnd()->registerHook(&CSGameRules_OnRoundFreezeEnd, HC_PRIORITY_DEFAULT + 1);
-		}
-		else
-		{
-			g_RehldsHookchains->SV_CreatePacketEntities()->registerHook(&SV_CreatePacketEntities, HC_PRIORITY_HIGH);
-
-			g_ReGameHookchains->CBasePlayer_Spawn()->registerHook(&CBasePlayer_Spawn, HC_PRIORITY_DEFAULT + 1);
-
-			g_pFunctionTable->pfnPM_Move = PM_Move;
-			g_pNewFunctionTable->pfnShouldCollide = ShouldCollide;
-		}
-
-		g_ReGameHookchains->RadiusFlash_TraceLine()->registerHook(&RadiusFlash_TraceLine, HC_PRIORITY_HIGH);
-	}
+	UpdateHooks();
 
 	return TRUE;
 }

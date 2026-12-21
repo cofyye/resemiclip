@@ -17,6 +17,9 @@ enum
 
 extern int DispatchSpawn(edict_t *pEntity);
 extern int ShouldCollide(edict_t *pentTouched, edict_t *pentOther);
+extern void UpdateHooks();
+extern void StartSemiclip();
+extern void StopSemiclip();
 extern void PlayerPreThink(edict_t *pEdict);
 extern void PlayerPostThink(edict_t *pEdict);
 extern void PlayerPostThink_Post(edict_t *pEdict);
