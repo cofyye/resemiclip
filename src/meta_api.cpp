@@ -6,7 +6,7 @@ plugin_info_t Plugin_info = {
 	APP_VERSION,
 	APP_COMMIT_DATE,
 	"s1lent",
-	"https://github.com/s1lentq/resemiclip/",
+	"https://github.com/cofyye/resemiclip",
 	"ReSemiclip",
 	PT_CHANGELEVEL,
 	PT_ANYTIME

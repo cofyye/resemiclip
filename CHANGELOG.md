@@ -1,4 +1,33 @@
-# [ReSemiclip](https://github.com/rehlds/ReSemiclip) Changelog
+# [ReSemiclip](https://github.com/cofyye/resemiclip) Changelog
+
+---
+
+## [`2.5.0`](https://github.com/cofyye/resemiclip/releases/tag/2.5.0) - 2026-12-21
+
+For Linux servers. To update, stop the server, replace `addons/resemiclip/resemiclip_mm_i386.so`, set `penetfire = 1;` in `addons/resemiclip/config.ini` and start it again.
+
+A teammate whom a player sees transparent counts as not there now, for his shots, his knife, his grenades, for flashes, doors and lifts.
+
+### Changed
+- `penetfire = 1` is the default. A shot and a knife pass through every transparent teammate and hit the enemy behind him once, with full damage. Before, most weapons hit that enemy twice, and three times behind two teammates.
+- `penetfire = 0` lets them pass through the teammate the player stands in. Every other teammate is in their way as in the normal game. Before, the one he stood in was in their way, too, although the player looks right through him.
+
+### Fixed
+- A flashbang behind a transparent teammate exploded at the eyes of that teammate, for everybody whom the game handled after him: enemies who looked at it saw everything, and others were blinded for too long.
+- Two players who stood in each other stopped a turning door, and a lift did not move or killed one of them.
+- The name on the screen ("Friend: ...") was the one of the teammate the player stood in, not of the one he looked at.
+- `semiclip_option`: a second `time` ended the server, `semiclip 0` could not be undone with `semiclip 1`, a time typed during a round ended at once, and with a time every other option switched the semiclip off until the next round.
+- An enemy who got the slot of a teammate who had left could be passed through for a while, by grenades for example.
+- An entity without private data near a player ended the server.
+- A line of `config.ini` that was switched off with `;` counted all the same.
+- With `effects = 1` a teammate more than 255 units away became invisible.
+
+### Added
+- An error in the console, at every map start and in `semiclip_option`, when the engine never asks the module what collides, so that only walking works. That is so when `liblist.gam` has a line `gamedll_linux` for `dlls/cs.so` before the one of Metamod.
+
+It also has the changes of [rehlds/ReSemiclip](https://github.com/rehlds/ReSemiclip) up to e62ad5e, which came after 2.4.3 and had no release: `mp_freeforall` makes everybody an enemy for the semiclip, too, and an entity on a transparent player keeps its own way of rendering.
+
+**Full Changelog**: [e62ad5e...2.5.0](https://github.com/cofyye/resemiclip/compare/e62ad5e...2.5.0)
 
 ---
 

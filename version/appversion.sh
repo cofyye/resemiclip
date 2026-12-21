@@ -24,7 +24,7 @@ init()
 		fi
 	fi
 
-	# Get major and minor information from version.h
+	# Get the version from version.h
 	MAJOR=$(cat "$VERSION_FILE" | grep -wi 'VERSION_MAJOR' | sed -e 's/.*VERSION_MAJOR.*[^0-9]\([0-9][0-9]*\).*/\1/i' -e 's/\r//g')
 	if [ $? -ne 0 -o "$MAJOR" = "" ]; then
 		MAJOR=0
@@ -35,14 +35,14 @@ init()
 		MINOR=0
 	fi
 
+	MAINTENANCE=$(cat "$VERSION_FILE" | grep -wi 'VERSION_MAINTENANCE' | sed -e 's/.*VERSION_MAINTENANCE.*[^0-9]\([0-9][0-9]*\).*/\1/i' -e 's/\r//g')
+	if [ $? -ne 0 -o "$MAINTENANCE" = "" ]; then
+		MAINTENANCE=0
+	fi
+
 	BRANCH_NAME=$(git -C "$GIT_DIR/" rev-parse --abbrev-ref HEAD)
 	if [ $? -ne 0 -o "$BRANCH_NAME" = "" ]; then
 		BRANCH_NAME=master
-	fi
-
-	COMMIT_COUNT=$(git -C "$GIT_DIR/" rev-list --count $BRANCH_NAME)
-	if [ $? -ne 0 -o "$COMMIT_COUNT" = "" ]; then
-		COMMIT_COUNT=0
 	fi
 
 	#
@@ -103,7 +103,7 @@ init()
 		MODIFIED=+m
 	fi
 
-	NEW_VERSION="$MAJOR.$MINOR.$COMMIT_COUNT$MODIFIED"
+	NEW_VERSION="$MAJOR.$MINOR.$MAINTENANCE$MODIFIED"
 
 	# Update appversion.h if version has changed or modifications/mixed revisions detected
 	if [ "$NEW_VERSION" != "$OLD_VERSION" ]; then
@@ -132,8 +132,8 @@ update_appversion()
 	echo -e "// Version defines\r">>"$APPVERSION_FILE"
 	echo -e '#define APP_VERSION "'$NEW_VERSION'"\r'>>"$APPVERSION_FILE"
 
-	echo -e "#define APP_VERSION_C $MAJOR,$MINOR,$COMMIT_COUNT\r">>"$APPVERSION_FILE"
-	echo -e '#define APP_VERSION_STRD "'$MAJOR.$MINOR.$COMMIT_COUNT'"\r'>>"$APPVERSION_FILE"
+	echo -e "#define APP_VERSION_C $MAJOR,$MINOR,$MAINTENANCE\r">>"$APPVERSION_FILE"
+	echo -e '#define APP_VERSION_STRD "'$MAJOR.$MINOR.$MAINTENANCE'"\r'>>"$APPVERSION_FILE"
 	echo -e "#define APP_VERSION_FLAGS 0x0L\r">>"$APPVERSION_FILE"
 	echo -e "\r">>"$APPVERSION_FILE"
 	echo -e '#define APP_COMMIT_DATE "'$month $day $year'"\r'>>"$APPVERSION_FILE"
