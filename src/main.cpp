@@ -11,6 +11,15 @@ bool bActivated = false;
 // the player a line of a flash is drawn to, null outside of these lines
 CGamePlayer *g_pFlashHost = nullptr;
 
+// what a line of a player is for, when ShouldCollide is asked about one
+enum
+{
+	LINE_PUSH,	// between the commands of the players: can a door, a lift or a train move him?
+	LINE_LOOK,	// in his command: whose name does he see, what can he use?
+};
+
+int g_iLine = LINE_PUSH;
+
 struct {
 	const char *classname;
 	CBaseEntity *&ptr;
@@ -694,6 +703,38 @@ inline bool IsPlayerNum(int index)
 	return index >= 1 && index <= g_GameData.GetMaxClients();
 }
 
+void PlayerPreThink(edict_t *pEdict)
+{
+	g_iLine = LINE_LOOK;
+	SET_META_RESULT(MRES_IGNORED);
+}
+
+void PlayerPostThink_Post(edict_t *pEdict)
+{
+	g_iLine = LINE_PUSH;
+	SET_META_RESULT(MRES_IGNORED);
+}
+
+// are the middles of two players closer than flSide on x and y, with no more than flGap between the head of one and the feet of the other?
+inline bool IsNear(const entvars_t &a, const entvars_t &b, float flSide, float flGap = 0.0f)
+{
+	return fabs(a.origin.x - b.origin.x) < flSide
+		&& fabs(a.origin.y - b.origin.y) < flSide
+		&& a.absmin.z - flGap < b.absmax.z && a.absmax.z + flGap > b.absmin.z;
+}
+
+// is a teammate whom the player passes through also out of the way of this line of the player?
+inline bool IsOutOfTheWay(edict_t *pentMate, edict_t *pentPlayer)
+{
+	// two bodies touch at 34 units; the rest is room for what a door, a lift or a train moves one of them in a frame
+	if (g_iLine == LINE_PUSH) {
+		return IsNear(pentMate->v, pentPlayer->v, 32.0f + 16.0f, 16.0f);
+	}
+
+	// one who stands around the eyes of the player is not the one he looks at
+	return IsNear(pentMate->v, pentPlayer->v, 16.0f);
+}
+
 int ShouldCollide(edict_t *pentTouched, edict_t *pentOther)
 {
 	int touched = EDICT_NUM(pentTouched);
@@ -707,6 +748,10 @@ int ShouldCollide(edict_t *pentTouched, edict_t *pentOther)
 	if (g_pFlashHost)
 	{
 		bPass = g_pFlashHost->GetSolid(touched);
+	}
+	else if (pentOther && IsPlayerNum(EDICT_NUM(pentOther)))
+	{
+		bPass = PLAYER_FOR_EDICT(pentOther)->GetSolid(touched) && IsOutOfTheWay(pentTouched, pentOther);
 	}
 	else if (pentOther && pentOther->v.owner)
 	{
