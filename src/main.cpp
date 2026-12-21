@@ -8,6 +8,9 @@ CBaseEntity *g_pVirtualGrenade;
 bool bInitialized = false;
 bool bActivated = false;
 
+// the player a line of a flash is drawn to, null outside of these lines
+CGamePlayer *g_pFlashHost = nullptr;
+
 struct {
 	const char *classname;
 	CBaseEntity *&ptr;
@@ -479,28 +482,12 @@ void PM_Move(playermove_t *pm, int server)
 
 void RadiusFlash_TraceLine(IReGameHook_RadiusFlash_TraceLine *chain, CBasePlayer *pPlayer, entvars_t *pevInflictor, entvars_t *pevAttacker, Vector& vecSrc, Vector& vecSpot, TraceResult *ptr)
 {
+	// ShouldCollide leaves out of this line everybody the player passes through
+	g_pFlashHost = PLAYER_FOR_EDICT(pPlayer->edict());
+
 	chain->callNext(pPlayer, pevInflictor, pevAttacker, vecSrc, vecSpot, ptr);
 
-	CGamePlayer *pHost = PLAYER_FOR_EDICT(pPlayer->edict());
-
-	for (int i = 0; i < g_GameData.GetMaxClients(); i++)
-	{
-		edict_t *pHit = ptr->pHit;
-
-		if (pHit < g_GameData.GetStartEnt() || pHit > g_GameData.GetMaxClientEdict()) {
-			break;
-		}
-
-		CGamePlayer *pTarget = PLAYER_FOR_EDICT(pHit);
-
-		if (!pHost->GetSolid(pTarget->GetIndex())) {
-			break;
-		}
-
-		vecSrc = pHit->v.origin + pHit->v.view_ofs;
-
-		TRACE_LINE(vecSrc, vecSpot, 0, pHit, ptr);
-	}
+	g_pFlashHost = nullptr;
 }
 
 void CSGameRules_OnRoundFreezeEnd(IReGameHook_CSGameRules_OnRoundFreezeEnd *chain)
@@ -702,36 +689,41 @@ void CBasePlayer_TraceAttack(IReGameHook_CBasePlayer_TraceAttack *chain, CBasePl
 	}
 }
 
+inline bool IsPlayerNum(int index)
+{
+	return index >= 1 && index <= g_GameData.GetMaxClients();
+}
+
 int ShouldCollide(edict_t *pentTouched, edict_t *pentOther)
 {
-	CBaseEntity *pTouched = (CBaseEntity *)GET_PRIVATE(pentTouched);
-	CBaseEntity *pOther = (CBaseEntity *)GET_PRIVATE(pentOther);
+	int touched = EDICT_NUM(pentTouched);
 
-	if (pOther && pTouched && pTouched->IsPlayer())
+	if (!IsPlayerNum(touched)) {
+		RETURN_META_VALUE(MRES_IGNORED, 0);
+	}
+
+	bool bPass = false;
+
+	if (g_pFlashHost)
 	{
-		// ignore owner's
-		if (pentTouched->v.owner == pentOther || pentOther->v.owner == pentTouched) {
-			RETURN_META_VALUE(MRES_IGNORED, 0);
-		}
+		bPass = g_pFlashHost->GetSolid(touched);
+	}
+	else if (pentOther && pentOther->v.owner)
+	{
+		CGrenade *pGrenade = (CGrenade *)GET_PRIVATE(pentOther);
 
-		if (!((pTouched->pev->flags | pOther->pev->flags) & FL_KILLME))
+		if (pGrenade && *(CGrenade **)pGrenade == g_pVirtualGrenade)
 		{
-			// if collided grenade / c4
-			CGrenade *pGrenadeOther = (CGrenade *)pOther;
+			CBasePlayer *pTouched = (CBasePlayer *)GET_PRIVATE(pentTouched);
+			int owner = EDICT_NUM(pentOther->v.owner);
 
-			if (*(CGrenade **)pGrenadeOther == g_pVirtualGrenade && pGrenadeOther->pev->owner)
-			{
-				if (pGrenadeOther->m_bIsC4 && ((CBasePlayer *)pTouched)->m_iTeam == TERRORIST) {
-					RETURN_META_VALUE(MRES_SUPERCEDE, 0);
-				}
-
-				CGamePlayer *pGamePlayer = PLAYER_FOR_EDICT(pGrenadeOther->pev->owner);
-
-				if (pGamePlayer && pGamePlayer->GetSolid(EDICT_NUM(pentTouched))) {
-					RETURN_META_VALUE(MRES_SUPERCEDE, 0);
-				}
-			}
+			bPass = (pGrenade->m_bIsC4 && pTouched && pTouched->m_iTeam == TERRORIST)
+				|| (IsPlayerNum(owner) && PLAYER_FOR_NUM(owner - 1)->GetSolid(touched));
 		}
+	}
+
+	if (bPass) {
+		RETURN_META_VALUE(MRES_SUPERCEDE, 0);
 	}
 
 	RETURN_META_VALUE(MRES_IGNORED, 0);
