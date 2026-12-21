@@ -7,6 +7,7 @@ class CGamePlayer
 public:
 
 	void Player_Clear();
+	void Player_Forget();
 	void Init(edict_t *pEdictList, int index);
 
 	int GetIndex() const					{ return m_iIndex; }
@@ -19,6 +20,7 @@ public:
 	bool GetDont() const					{ return m_bDont; }
 
 	void SetDont(bool val)					{ m_bDont = val; }
+	void ClearSolid()						{ memset(m_bSolid, 0, sizeof(m_bSolid)); }
 
 private:
 

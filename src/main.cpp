@@ -155,6 +155,19 @@ void CGamePlayer::Player_Clear()
 	}
 }
 
+// what the others noted about a player who leaves or starts anew goes as well
+void CGamePlayer::Player_Forget()
+{
+	Player_Clear();
+
+	for (int i = 0; i < g_GameData.GetMaxClients(); i++)
+	{
+		g_Players[i].m_fDiff[m_iIndex] = 0.0f;
+		g_Players[i].m_bCrouch[m_iIndex] = false;
+		g_Players[i].m_bSolid[m_iIndex] = false;
+	}
+}
+
 void ClientDisconnect(edict_t *pEdict)
 {
 	if (bActivated)
@@ -163,7 +176,7 @@ void ClientDisconnect(edict_t *pEdict)
 
 		if (pPlayer != nullptr)
 		{
-			pPlayer->Player_Clear();
+			pPlayer->Player_Forget();
 		}
 	}
 
@@ -244,7 +257,7 @@ void CBasePlayer_Spawn(IReGameHook_CBasePlayer_Spawn *chain, CBasePlayer *pthis)
 
 	if (pPlayer != nullptr)
 	{
-		pPlayer->Player_Clear();
+		pPlayer->Player_Forget();
 	}
 
 	chain->callNext(pthis);
@@ -365,6 +378,9 @@ void PM_Move(playermove_t *pm, int server)
 			break;
 		}
 	}
+
+	// pm holds only who is near: what was true about somebody who is far away or dead by now must not stay
+	PLAYER_FOR_NUM(host - 1)->ClearSolid();
 
 	for (j = 0; j < pm->numphysent; ++j)
 	{
