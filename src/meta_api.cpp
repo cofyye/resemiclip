@@ -32,6 +32,7 @@ C_DLLEXPORT int GetEntityAPI2(DLL_FUNCTIONS *pFunctionTable, int *)
 	gpFunctionTable.pfnPM_Move = PM_Move;
 	gpFunctionTable.pfnClientDisconnect = ClientDisconnect;
 	gpFunctionTable.pfnPlayerPreThink = PlayerPreThink;
+	gpFunctionTable.pfnPlayerPostThink = PlayerPostThink;
 
 	memcpy(pFunctionTable, &gpFunctionTable, sizeof(DLL_FUNCTIONS));
 

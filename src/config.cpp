@@ -161,7 +161,6 @@ int Load_Config_Maps()
 
 	g_ReGameHookchains->CSGameRules_OnRoundFreezeEnd()->unregisterHook(&CSGameRules_OnRoundFreezeEnd);
 	g_ReGameHookchains->CBasePlayer_Spawn()->unregisterHook(&CBasePlayer_Spawn);
-	g_ReGameHookchains->CBasePlayer_TraceAttack()->unregisterHook(&CBasePlayer_TraceAttack);
 	g_ReGameHookchains->RadiusFlash_TraceLine()->unregisterHook(&RadiusFlash_TraceLine);
 
 	g_pFunctionTable->pfnPM_Move = nullptr;
@@ -180,10 +179,6 @@ int Load_Config_Maps()
 
 			g_pFunctionTable->pfnPM_Move = PM_Move;
 			g_pNewFunctionTable->pfnShouldCollide = ShouldCollide;
-		}
-
-		if (g_Config.GetPenetFire()) {
-			g_ReGameHookchains->CBasePlayer_TraceAttack()->registerHook(&CBasePlayer_TraceAttack, HC_PRIORITY_DEFAULT + 1);
 		}
 
 		g_ReGameHookchains->RadiusFlash_TraceLine()->registerHook(&RadiusFlash_TraceLine, HC_PRIORITY_HIGH);

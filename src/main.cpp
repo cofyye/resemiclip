@@ -15,7 +15,8 @@ CGamePlayer *g_pFlashHost = nullptr;
 enum
 {
 	LINE_PUSH,	// between the commands of the players: can a door, a lift or a train move him?
-	LINE_LOOK,	// in his command: whose name does he see, what can he use?
+	LINE_LOOK,	// in his command, before he moves: whose name does he see?
+	LINE_SHOT,	// in his command, after he moved: a shot, a knife, the use key
 };
 
 int g_iLine = LINE_PUSH;
@@ -46,10 +47,6 @@ int OnMetaAttach()
 		g_ReGameHookchains->CSGameRules_OnRoundFreezeEnd()->registerHook(&CSGameRules_OnRoundFreezeEnd, HC_PRIORITY_DEFAULT + 1);
 	}
 
-	if (g_Config.GetPenetFire()) {
-		g_ReGameHookchains->CBasePlayer_TraceAttack()->registerHook(&CBasePlayer_TraceAttack, HC_PRIORITY_DEFAULT + 1);
-	}
-
 	return TRUE;
 }
 
@@ -66,10 +63,6 @@ void OnMetaDetach()
 
 	if (g_Config.GetTime()) {
 		g_ReGameHookchains->CSGameRules_OnRoundFreezeEnd()->unregisterHook(&CSGameRules_OnRoundFreezeEnd);
-	}
-
-	if (g_Config.GetPenetFire()) {
-		g_ReGameHookchains->CBasePlayer_TraceAttack()->unregisterHook(&CBasePlayer_TraceAttack);
 	}
 
 	bActivated = false;
@@ -477,7 +470,6 @@ void PM_Move(playermove_t *pm, int server)
 			g_RehldsHookchains->SV_CreatePacketEntities()->unregisterHook(&SV_CreatePacketEntities);
 
 			g_ReGameHookchains->CBasePlayer_Spawn()->unregisterHook(&CBasePlayer_Spawn);
-			g_ReGameHookchains->CBasePlayer_TraceAttack()->unregisterHook(&CBasePlayer_TraceAttack);
 
 			g_pFunctionTable->pfnPM_Move = nullptr;
 			g_pNewFunctionTable->pfnShouldCollide = nullptr;
@@ -513,12 +505,6 @@ void CSGameRules_OnRoundFreezeEnd(IReGameHook_CSGameRules_OnRoundFreezeEnd *chai
 	g_ReGameHookchains->CBasePlayer_Spawn()->unregisterHook(&CBasePlayer_Spawn);
 	g_ReGameHookchains->CBasePlayer_Spawn()->registerHook(&CBasePlayer_Spawn, HC_PRIORITY_DEFAULT + 1);
 
-	if (g_Config.GetPenetFire())
-	{
-		g_ReGameHookchains->CBasePlayer_TraceAttack()->unregisterHook(&CBasePlayer_TraceAttack);
-		g_ReGameHookchains->CBasePlayer_TraceAttack()->registerHook(&CBasePlayer_TraceAttack, HC_PRIORITY_DEFAULT + 1);
-	}
-
 	g_pFunctionTable->pfnPM_Move = PM_Move;
 	g_pNewFunctionTable->pfnShouldCollide = ShouldCollide;
 }
@@ -546,7 +532,6 @@ void SVR_SemiclipOption()
 		g_RehldsHookchains->SV_CreatePacketEntities()->unregisterHook(&SV_CreatePacketEntities);
 
 		g_ReGameHookchains->CBasePlayer_Spawn()->unregisterHook(&CBasePlayer_Spawn);
-		g_ReGameHookchains->CBasePlayer_TraceAttack()->unregisterHook(&CBasePlayer_TraceAttack);
 		g_ReGameHookchains->CSGameRules_OnRoundFreezeEnd()->unregisterHook(&CSGameRules_OnRoundFreezeEnd);
 
 		g_pFunctionTable->pfnPM_Move = nullptr;
@@ -565,12 +550,6 @@ void SVR_SemiclipOption()
 			g_ReGameHookchains->CBasePlayer_Spawn()->registerHook(&CBasePlayer_Spawn, HC_PRIORITY_DEFAULT + 1);
 			g_ReGameHookchains->CSGameRules_OnRoundFreezeEnd()->unregisterHook(&CSGameRules_OnRoundFreezeEnd);
 
-			if (g_Config.GetPenetFire())
-			{
-				g_ReGameHookchains->CBasePlayer_TraceAttack()->unregisterHook(&CBasePlayer_TraceAttack);
-				g_ReGameHookchains->CBasePlayer_TraceAttack()->registerHook(&CBasePlayer_TraceAttack, HC_PRIORITY_DEFAULT + 1);
-			}
-
 			g_pFunctionTable->pfnPM_Move = PM_Move;
 			g_pNewFunctionTable->pfnShouldCollide = ShouldCollide;
 		}
@@ -579,121 +558,6 @@ void SVR_SemiclipOption()
 			if (g_Config.GetTime()) {
 				g_ReGameHookchains->CSGameRules_OnRoundFreezeEnd()->registerHook(&CSGameRules_OnRoundFreezeEnd, HC_PRIORITY_DEFAULT + 1);
 			}
-		}
-		else if (!strcasecmp(argv, "penetfire"))
-		{
-			if (g_Config.GetPenetFire()) {
-				g_ReGameHookchains->CBasePlayer_TraceAttack()->unregisterHook(&CBasePlayer_TraceAttack);
-				g_ReGameHookchains->CBasePlayer_TraceAttack()->registerHook(&CBasePlayer_TraceAttack, HC_PRIORITY_DEFAULT + 1);
-			}
-			else
-			{
-				g_ReGameHookchains->CBasePlayer_TraceAttack()->unregisterHook(&CBasePlayer_TraceAttack);
-			}
-		}
-	}
-}
-
-class CGroupMask
-{
-
-public:
-
-	CGroupMask(CBasePlayer *pAttacker)
-	{
-		m_pev = pAttacker->pev;
-		m_iTeam = pAttacker->m_iTeam;
-		m_iIndex = pAttacker->entindex();
-		m_pAttacker = PLAYER_FOR_EDICT(pAttacker->edict());
-	}
-
-	void SetGroupMask()
-	{
-		for (int i = 1; i <= g_GameData.GetMaxClients(); ++i)
-		{
-			CBasePlayer *pPlayer = UTIL_PlayerByIndex(i);
-
-			if (!pPlayer || pPlayer->m_iTeam != m_iTeam || i == m_iIndex) {
-				continue;
-			}
-
-			CGamePlayer *pGamePlayer = PLAYER_FOR_EDICT(pPlayer->edict());
-
-			if (pGamePlayer && pGamePlayer->GetSolid(m_iIndex))
-			{
-				pPlayer->pev->groupinfo |= (1 << m_iIndex) | (1 << i);
-			}
-
-			if (m_pAttacker->GetSolid(i))
-			{
-				m_pev->groupinfo |= (1 << m_iIndex) | (1 << i);
-			}
-		}
-
-		ENGINE_SETGROUPMASK(0, GROUP_OP_NAND);
-	}
-
-	void ResetGroupMask()
-	{
-		for (int i = 1; i <= g_GameData.GetMaxClients(); ++i)
-		{
-			CBasePlayer *pPlayer = UTIL_PlayerByIndex(i);
-
-			if (!pPlayer || pPlayer->m_iTeam != m_iTeam || i == m_iIndex) {
-				continue;
-			}
-
-			pPlayer->pev->groupinfo &= ~((1 << i) | (1 << m_iIndex));
-			m_pev->groupinfo &= ~((1 << i) | (1 << m_iIndex));
-		}
-
-		ENGINE_SETGROUPMASK(0, GROUP_OP_AND);
-	}
-
-private:
-
-	CGamePlayer *m_pAttacker;
-	entvars_t *m_pev;
-	int m_iTeam;
-	int m_iIndex;
-
-};
-
-void CBasePlayer_TraceAttack(IReGameHook_CBasePlayer_TraceAttack *chain, CBasePlayer *pthis, entvars_t *pevAttacker, float flDamage, Vector& vecDir, TraceResult *ptr, int bitsDamageType)
-{
-	CBasePlayer *pAttacker((CBasePlayer *)CBaseEntity::Instance(pevAttacker));
-
-	if (CSGameRules()->FPlayerCanTakeDamage(pthis, pAttacker)) {
-		chain->callNext(pthis, pevAttacker, flDamage, vecDir, ptr, bitsDamageType);
-		return;
-	}
-
-	const float flForward = (pAttacker->m_pActiveItem && pAttacker->m_pActiveItem->m_iId == WEAPON_KNIFE) ? 48.0f : 8192.0f;
-	TraceResult tr;
-	Vector vecStart(pAttacker->pev->origin + pAttacker->pev->view_ofs);
-	Vector vecEnd(vecStart + vecDir * flForward);
-	CGroupMask mask(pAttacker);
-
-	mask.SetGroupMask();
-
-	UTIL_TraceLine(vecStart, vecEnd, dont_ignore_monsters, pAttacker->edict(), &tr);
-
-	mask.ResetGroupMask();
-
-	if (tr.flFraction == 1.0f) {
-		return;
-	}
-
-	CBasePlayer *pHit = (CBasePlayer *)CBaseEntity::Instance(tr.pHit);
-
-	if (pHit != nullptr)
-	{
-		if (pHit->IsPlayer()) {
-			chain->callNext(pHit, pevAttacker, flDamage, vecDir, &tr, bitsDamageType);
-		}
-		else
-		{
-			chain->callNext(pthis, pevAttacker, flDamage, vecDir, ptr, bitsDamageType);
 		}
 	}
 }
@@ -706,6 +570,12 @@ inline bool IsPlayerNum(int index)
 void PlayerPreThink(edict_t *pEdict)
 {
 	g_iLine = LINE_LOOK;
+	SET_META_RESULT(MRES_IGNORED);
+}
+
+void PlayerPostThink(edict_t *pEdict)
+{
+	g_iLine = LINE_SHOT;
 	SET_META_RESULT(MRES_IGNORED);
 }
 
@@ -732,7 +602,26 @@ inline bool IsOutOfTheWay(edict_t *pentMate, edict_t *pentPlayer)
 	}
 
 	// one who stands around the eyes of the player is not the one he looks at
-	return IsNear(pentMate->v, pentPlayer->v, 16.0f);
+	if (g_iLine == LINE_LOOK) {
+		return IsNear(pentMate->v, pentPlayer->v, 16.0f);
+	}
+
+	CBasePlayer *pMate = (CBasePlayer *)GET_PRIVATE(pentMate);
+	CBasePlayer *pPlayer = (CBasePlayer *)GET_PRIVATE(pentPlayer);
+
+	if (!pMate || !pPlayer) {
+		return false;
+	}
+
+	if (g_Config.GetPenetFire() && !CSGameRules()->FPlayerCanTakeDamage(pMate, pPlayer)) {
+		return true;
+	}
+
+	// otherwise only the one whom the shot starts in; the blow of a knife is as wide as a player
+	bool bKnife = pPlayer->m_pActiveItem && pPlayer->m_pActiveItem->m_iId == WEAPON_KNIFE;
+
+	return IsNear(pentMate->v, pentPlayer->v, bKnife ? 32.0f : 16.0f)
+		&& CSGameRules()->PlayerRelationship(pPlayer, pMate) == GR_TEAMMATE;
 }
 
 int ShouldCollide(edict_t *pentTouched, edict_t *pentOther)

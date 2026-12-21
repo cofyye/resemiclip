@@ -18,6 +18,7 @@ enum
 extern int DispatchSpawn(edict_t *pEntity);
 extern int ShouldCollide(edict_t *pentTouched, edict_t *pentOther);
 extern void PlayerPreThink(edict_t *pEdict);
+extern void PlayerPostThink(edict_t *pEdict);
 extern void PlayerPostThink_Post(edict_t *pEdict);
 extern int OnMetaAttach();
 extern void OnMetaDetach();
