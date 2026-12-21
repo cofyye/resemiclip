@@ -218,7 +218,7 @@ state_update:
 				if (g_Config.GetTransparency())
 				{
 					state->rendermode = kRenderTransAlpha;
-					state->renderamt = g_Config.GetEffects() ? (pPlayer->GetDiff(pObject->GetIndex()) > MIN_AMOUNT) ? pPlayer->GetDiff(pObject->GetIndex()) : MIN_AMOUNT : g_Config.GetTransparency();
+					state->renderamt = g_Config.GetEffects() ? clamp(pPlayer->GetDiff(pObject->GetIndex()), MIN_AMOUNT, 255.0f) : g_Config.GetTransparency();
 				}
 			}
 		}
@@ -228,7 +228,7 @@ state_update:
 			{
 				CGrenade *pGrenade = (CGrenade *)GET_PRIVATE(pEnt);
 
-				if (*(CGrenade **)pGrenade == g_pVirtualGrenade && pGrenade->m_bIsC4)
+				if (pGrenade && *(CGrenade **)pGrenade == g_pVirtualGrenade && pGrenade->m_bIsC4)
 				{
 					state->solid = SOLID_NOT;
 					continue;
@@ -367,7 +367,7 @@ void PM_Move(playermove_t *pm, int server)
 			CBaseEntity *pEntity = (CBaseEntity *)GET_PRIVATE(EDICT(pm->physents[i].info));
 			CGrenade *pGrenade = (CGrenade *)pEntity;
 
-			if (*(CGrenade **)pGrenade != g_pVirtualGrenade || !pGrenade->m_bIsC4) {
+			if (!pGrenade || *(CGrenade **)pGrenade != g_pVirtualGrenade || !pGrenade->m_bIsC4) {
 				continue;
 			}
 

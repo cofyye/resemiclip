@@ -114,6 +114,11 @@ static int Parse_Config(const char *path)
 			break;
 		}
 
+		// TrimSpace takes a ; off the front, and a setting that was switched off with one would count
+		if (buf[strspn(buf, " \t")] == ';') {
+			continue;
+		}
+
 		value = strchr(buf, '=');
 
 		if(value == nullptr) {
@@ -142,6 +147,8 @@ int Load_Config_Maps()
 	Parse_Config(mConfigPath);
 
 	strncpy(mapName, STRING(gpGlobals->mapname), sizeof(mapName) - 1);
+	mapName[sizeof(mapName) - 1] = '\0';
+
 	tempMap = strchr(mapName, '_');
 
 	if(tempMap != nullptr)
