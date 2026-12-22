@@ -363,8 +363,10 @@ inline bool allowDontSolid(playermove_t *pm, edict_t *pHost, int host, int j)
 	CGamePlayer *pObject = PLAYER_FOR_NUM(ent - 1);
 	entvars_t *pevHost = &(pHost->v);
 	entvars_t *pevEnt = &(pEntity->v);
-	Vector hostOrigin = pevHost->origin;
-	Vector entOrigin = pevEnt->origin;
+	// While a player moves, the edicts of the others stand where he saw them (lag compensation).
+	// He collides with them where they are now, and that is what pm holds.
+	Vector hostOrigin = pm->origin;
+	Vector entOrigin = pm->physents[j].origin;
 	int IndexObject = pObject->GetIndex();
 	int hostTeamId = HostPlayer->m_iTeam;
 	int entTeamId = EntPlayer->m_iTeam;
