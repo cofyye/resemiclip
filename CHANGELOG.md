@@ -2,6 +2,21 @@
 
 ---
 
+## [`2.5.1`](https://github.com/cofyye/resemiclip/releases/tag/2.5.1) - 2026-12-22
+
+For Linux servers. To update, stop the server, replace `addons/resemiclip/resemiclip_mm_i386.so` and start it again. `config.ini` stays as it is.
+
+### Fixed
+All three are about `crouch = 1`, the default: a player can jump onto the head of a crouching teammate.
+
+- A player on the head of a teammate could fall through him when he jumped and that one stood up or crouched again. The longer the ping, the more often. The module compared the place of one with the place where the other had been a moment ago.
+- Two teammates could lock each other when one was above the other and both held the crouch key. They became solid for each other while their bodies still overlapped, and under a low ceiling neither of them could move any more.
+- Who jumped from beside a crouching teammate and pressed crouch late fell to the floor, for the same reason. He lands on the head now, as in the normal game.
+
+**Full Changelog**: [2.5.0...2.5.1](https://github.com/cofyye/resemiclip/compare/2.5.0...2.5.1)
+
+---
+
 ## [`2.5.0`](https://github.com/cofyye/resemiclip/releases/tag/2.5.0) - 2026-12-21
 
 For Linux servers. To update, stop the server, replace `addons/resemiclip/resemiclip_mm_i386.so`, set `penetfire = 1;` in `addons/resemiclip/config.ini` and start it again.
