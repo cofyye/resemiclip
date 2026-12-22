@@ -332,6 +332,15 @@ inline bool IsTeamAllowed(CBasePlayer *HostPlayer, CBasePlayer *EntPlayer)
 	return (hostTeam == g_Config.GetTeam() && EntPlayer->m_iTeam == g_Config.GetTeam());
 }
 
+// A standing player over a crouching one needs 68 units, two crouching ones 50: solid before that, neither of them could move
+inline bool isOverlapped(playermove_t *pm, physent_t *pe)
+{
+	float hostBottom = pm->origin[2] + pm->_player_mins[pm->usehull][2];
+	float hostTop = pm->origin[2] + pm->_player_maxs[pm->usehull][2];
+
+	return hostBottom < pe->origin[2] + pe->maxs[2] && pe->origin[2] + pe->mins[2] < hostTop;
+}
+
 inline bool allowDontSolid(playermove_t *pm, edict_t *pHost, int host, int j)
 {
 	pHost = EDICT(host);
@@ -387,7 +396,7 @@ inline bool allowDontSolid(playermove_t *pm, edict_t *pHost, int host, int j)
 		{
 			*pPlayer->GetCrouch(pObject) = true;
 			*pObject->GetCrouch(pPlayer) = true;
-			return *pPlayer->GetSolid(pObject) = false;
+			return *pPlayer->GetSolid(pObject) = isOverlapped(pm, &pm->physents[j]);
 		}
 		else if ((pPlayer->GetCrouch(IndexObject)
 				|| pObject->GetCrouch(IndexPlayer))
@@ -395,7 +404,7 @@ inline bool allowDontSolid(playermove_t *pm, edict_t *pHost, int host, int j)
 				|| pevEnt->groundentity == pHost
 				|| fDiff >= FLOAT_CROUCH))
 		{
-			return *pPlayer->GetSolid(pObject) = false;
+			return *pPlayer->GetSolid(pObject) = isOverlapped(pm, &pm->physents[j]);
 		}
 	}
 
